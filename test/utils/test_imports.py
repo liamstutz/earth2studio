@@ -174,6 +174,27 @@ def test_extra_check_class_inheritance():
     assert obj.derived_method("nvidia") == "nvidia"
 
 
+def test_default_keys_do_not_walk_the_full_stack(monkeypatch):
+    """Default caller keys should avoid inspect.stack's import-time overhead."""
+    import inspect
+
+    monkeypatch.setattr(
+        inspect,
+        "stack",
+        lambda: pytest.fail("optional dependency key lookup walked the stack"),
+    )
+    OptionalDependencyFailure.failures = {}
+
+    OptionalDependencyFailure("test-group")
+
+    @check_optional_dependencies()
+    def func():
+        return 1993
+
+    assert func() == 1993
+    assert __file__ in OptionalDependencyFailure.failures
+
+
 # =============================================================================
 # Tests for pytest_require() and helper functions
 # =============================================================================

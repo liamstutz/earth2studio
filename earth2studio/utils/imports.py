@@ -13,7 +13,6 @@
 # WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
 # See the License for the specific language governing permissions and
 # limitations under the License.
-import inspect
 import re
 import sys
 import tomllib
@@ -108,9 +107,7 @@ class OptionalDependencyFailure:
         doc_url: str | None = None,
     ):
         if key is None:
-            stack = inspect.stack()
-            caller_frame = stack[1]
-            key = caller_frame.filename
+            key = sys._getframe(1).f_code.co_filename
 
         if key in self.failures:
             # Raising error here actually causes problems when theres two imports from
@@ -144,9 +141,7 @@ def check_optional_dependencies(
         default None
     """
     if key is None:
-        stack = inspect.stack()
-        caller_frame = stack[1]
-        key = caller_frame.filename
+        key = sys._getframe(1).f_code.co_filename
 
     def _check_deps(obj_name: str) -> None:
         # No error in singleton = no import issues
