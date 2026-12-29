@@ -355,6 +355,31 @@ def test_energy_score_perfect_ensemble(device: str, fair: bool) -> None:
     ), f"Perfect ensemble should have ES ~= 0, got {es.item()}"
 
 
+def test_energy_score_exact_match_has_finite_gradients() -> None:
+    """An ensemble member matching the observation must not create NaNs."""
+    ensemble = torch.tensor(
+        [[0.0, 0.0], [0.0, 4.0]], requires_grad=True
+    )
+    truth = torch.zeros(2, requires_grad=True)
+
+    score = _energy_score_compute(
+        ensemble,
+        truth,
+        ["ensemble", "variable"],
+        ensemble_dimension="ensemble",
+        multivariate_dimensions=["variable"],
+    )
+    (ensemble_grad, truth_grad) = torch.autograd.grad(score, (ensemble, truth))
+
+    torch.testing.assert_close(score, torch.tensor(1.0))
+    assert torch.isfinite(ensemble_grad).all()
+    assert torch.isfinite(truth_grad).all()
+    torch.testing.assert_close(
+        ensemble_grad, torch.tensor([[0.0, 0.25], [0.0, 0.25]])
+    )
+    torch.testing.assert_close(truth_grad, torch.tensor([0.0, -0.5]))
+
+
 def test_energy_score_str() -> None:
     """Test string representation."""
     ES = energy_score(

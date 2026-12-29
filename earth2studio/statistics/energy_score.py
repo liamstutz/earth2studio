@@ -244,7 +244,13 @@ def _energy_score_compute(
     diff_xy = ensemble - truth.unsqueeze(ens_dim)
     # Reducing the multivariate axes shifts the position of the ensemble axis.
     reduced_ens_dim = ens_dim - sum(d < ens_dim for d in mv_dims)
-    term1 = torch.sqrt((diff_xy * diff_xy).sum(dim=mv_dims)).mean(dim=reduced_ens_dim)
+    # ``sqrt(sum(diff**2))`` has an undefined derivative at an exact match:
+    # autograd evaluates the derivative as 0/0 and propagates NaNs.  PyTorch's
+    # vector norm defines the zero-vector subgradient as zero, while preserving
+    # the same Euclidean distance values for nonzero vectors.
+    term1 = torch.linalg.vector_norm(diff_xy, ord=2, dim=mv_dims).mean(
+        dim=reduced_ens_dim
+    )
 
     # Term 2: pairwise ensemble spread via cdist
     # Permute to (*remaining, M, *mv) then flatten to (batch, M, D)
