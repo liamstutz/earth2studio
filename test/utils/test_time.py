@@ -60,6 +60,41 @@ def test_to_timedelta(timedelta):
     assert all(t1 == t2 for t1, t2 in zip(timedelta, timedelta_np))
 
 
+def test_to_timedelta_rejects_nat():
+    with pytest.raises(ValueError, match="NaT"):
+        leadtimearray_to_timedelta(np.array([0, "NaT"], dtype="timedelta64[h]"))
+
+
+def test_to_timedelta_large_days():
+    # Both durations fit in Python, but their microsecond counts exceed int64.
+    days = np.array([-110_000_000, 110_000_000], dtype="timedelta64[D]")
+    assert leadtimearray_to_timedelta(days) == [
+        timedelta(days=-110_000_000),
+        timedelta(days=110_000_000),
+    ]
+
+
+def test_to_timedelta_outside_python_range():
+    with pytest.raises(OverflowError):
+        leadtimearray_to_timedelta(np.array([1_000_000_000], dtype="timedelta64[D]"))
+
+
+def test_to_timedelta_negative_nanoseconds():
+    counts = [-(2**63) + 1, -1001, -1, 0, 999, 1000]
+    times = np.array(counts, dtype="timedelta64[ns]")
+    assert leadtimearray_to_timedelta(times) == [
+        timedelta(microseconds=n // 1000) for n in counts
+    ]
+
+
+def test_to_timedelta_scaled_units():
+    times = np.array([-1, 2], dtype="timedelta64[1500ns]")
+    assert leadtimearray_to_timedelta(times) == [
+        timedelta(microseconds=-2),
+        timedelta(microseconds=3),
+    ]
+
+
 @pytest.mark.parametrize(
     "time",
     [

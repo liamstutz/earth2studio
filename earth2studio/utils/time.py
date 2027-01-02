@@ -77,19 +77,35 @@ def leadtimearray_to_timedelta(lead_time: LeadTimeArray) -> list[timedelta]:
 
     Parameters
     ----------
-    lead_time : TimeArray
+    lead_time : LeadTimeArray
         Numpy timedelta64 array
 
     Returns
     -------
     list[timedelta]
-        List of timedelta object
+        Lead times rounded down to whole microseconds.
+
+    Raises
+    ------
+    ValueError
+        If a lead time is NaT.
+    OverflowError
+        If a lead time is outside the range of Python timedelta.
     """
-    # microsecond is smallest unit python timedelta supports
-    return [
-        timedelta(microseconds=int(time.astype("timedelta64[us]").astype(int)))
-        for time in lead_time
-    ]
+    if np.isnat(lead_time).any():
+        raise ValueError("Lead times must not be NaT")
+
+    # Scale Python integers so intermediate microseconds cannot wrap in int64.
+    unit, step = np.datetime_data(lead_time.dtype)
+    counts = lead_time.astype(np.int64).tolist()
+    tick = np.timedelta64(1, unit)
+    if unit in ("ns", "ps", "fs", "as"):
+        per_us = int(np.timedelta64(1, "us") // tick)
+        return [timedelta(microseconds=n * step // per_us) for n in counts]
+
+    # Let NumPy supply its usual conversion for calendar units as well.
+    duration = tick.astype("timedelta64[us]").item()
+    return [duration * (n * step) for n in counts]
 
 
 def to_time_array(time: list[str] | list[datetime] | TimeArray) -> TimeArray:
